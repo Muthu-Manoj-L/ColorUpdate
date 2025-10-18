@@ -11,6 +11,8 @@ interface ThemeColors {
   primary: string;
   primaryGradientStart: string;
   primaryGradientEnd: string;
+  progressGradientStart?: string;
+  progressGradientEnd?: string;
   secondary: string;
   accent: string;
   text: string;
@@ -34,8 +36,10 @@ const lightColors: ThemeColors = {
   surface: '#FFFFFF',
   surfaceVariant: '#F0F2F5',
   primary: '#2563EB',
-  primaryGradientStart: '#3B82F6',
-  primaryGradientEnd: '#1D4ED8',
+  primaryGradientStart: '#1E40AF',
+  primaryGradientEnd: '#1F2937',
+  progressGradientStart: '#60A5FA',
+  progressGradientEnd: '#3B82F6',
   secondary: '#10B981',
   accent: '#F59E0B',
   text: '#1F2937',
@@ -52,8 +56,10 @@ const darkColors: ThemeColors = {
   surface: '#1E293B',
   surfaceVariant: '#334155',
   primary: '#3B82F6',
-  primaryGradientStart: '#6366F1',
-  primaryGradientEnd: '#8B5CF6',
+  primaryGradientStart: '#3730A3',
+  primaryGradientEnd: '#4C1D95',
+  progressGradientStart: '#A78BFA',
+  progressGradientEnd: '#60A5FA',
   secondary: '#10B981',
   accent: '#F59E0B',
   text: '#F1F5F9',

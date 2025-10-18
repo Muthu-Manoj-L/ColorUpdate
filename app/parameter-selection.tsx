@@ -269,11 +269,15 @@ export default function ParameterSelectionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    alignItems: 'center',
   },
   header: {
     paddingTop: 60,
     paddingBottom: 32,
     paddingHorizontal: 24,
+    maxWidth: 600,
+    width: '100%',
+    alignSelf: 'center',
   },
   headerTitle: {
     fontSize: 32,
@@ -289,6 +293,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: 24,
+    maxWidth: 600,
+    width: '100%',
+    alignSelf: 'center',
   },
   infoCard: {
     marginBottom: 24,

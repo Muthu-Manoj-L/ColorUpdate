@@ -56,7 +56,7 @@ export default function CalibrationScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  popup: { width: '90%', padding: 20, borderRadius: 16, borderWidth: 1, shadowColor: '#00f', shadowOpacity: 0.08 },
+  popup: { width: '90%', maxWidth: 480, padding: 20, borderRadius: 16, borderWidth: 1, shadowColor: '#00f', shadowOpacity: 0.08 },
   title: { fontSize: 20, fontWeight: '800', marginBottom: 6 },
   subtitle: { fontSize: 13, marginBottom: 16 },
   options: { marginBottom: 16 },

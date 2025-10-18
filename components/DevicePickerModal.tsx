@@ -14,6 +14,7 @@ export function DevicePickerModal({ visible, onClose, onSelect }: Props) {
   const devices = [
     { id: 'camera:local', device_name: 'Phone camera' },
     { id: 'proximity:local', device_name: 'Phone proximity sensor' },
+    { id: 'light:local', device_name: 'Phone ambient light sensor' },
   ];
 
   return (

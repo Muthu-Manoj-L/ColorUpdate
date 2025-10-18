@@ -50,15 +50,17 @@ export default function LoginScreen() {
   const decor = useMemo(() => {
     const violet = colors.primaryGradientEnd;
     const purpleMix = mixColors(colors.primaryGradientStart, colors.primaryGradientEnd);
-    const pink = '#ff69b4';
-    const pool = [violet, purpleMix, pink];
+    const babyPink = '#ffb3d9';
+    const lightPink = '#ffcceb';
+    const signUpPink = '#ff69b4';
+    const pool = [violet, purpleMix, babyPink];
     // shuffle
     pool.sort(() => Math.random() - 0.5);
     // assign in order; if fewer items needed than pool length, reuse
-    const waveFill = pool[0] || violet;
-    const waveStroke = pool[1] || purpleMix;
-    const blur1 = pool[2] || pink;
-    const blur2 = pool[0] || violet;
+    const waveFill = colors.primaryGradientEnd;
+    const waveStroke = colors.primaryGradientStart;
+    const blur1 = lightPink;
+    const blur2 = signUpPink;
     return { waveFill, waveStroke, blur1, blur2 };
   }, [colors.primaryGradientStart, colors.primaryGradientEnd]);
 
@@ -108,8 +110,27 @@ export default function LoginScreen() {
       // On web we route to WebAuthn demo authenticate which uses navigator.credentials
       return handleWebAuthenticate();
     }
-    // Biometric login is explicitly disabled for production/demo per request.
-    Alert.alert('Biometric disabled', 'Biometric sign-in is disabled. Please sign in with username and password.');
+    try {
+      const result = await LocalAuthentication.authenticateAsync({
+        disableDeviceFallback: false,
+      });
+      if (result.success) {
+        setLoading(true);
+        try {
+          // Use default credentials when biometric succeeds
+          await signIn('deepanalysis', 'internship@123');
+          router.replace('/(tabs)');
+        } catch (error: any) {
+          Alert.alert('Login Failed', error?.message || 'Sign in failed');
+        } finally {
+          setLoading(false);
+        }
+      } else {
+        Alert.alert('Authentication failed', 'Fingerprint authentication was cancelled or failed.');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'An error occurred during authentication.');
+    }
   };
 
   const handleSocialLogin = async (provider: 'google' | 'github' | 'linkedin') => {
@@ -174,15 +195,22 @@ export default function LoginScreen() {
 
   return (
     <LinearGradient colors={["#0a192f", "#122240"]} style={styles.container}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {/* Background decorative elements - full coverage */}
+      <View style={styles.decorative} pointerEvents="none">
+        <View style={[styles.pinkBlur, { backgroundColor: decor.blur1, opacity: 0.5 }]} />
+        <View style={[styles.violetBlur, { backgroundColor: decor.blur2, opacity: 0.18 }]} />
+      </View>
+
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, width: '100%', alignItems: 'center' }}>
+        <View style={[styles.content, { paddingTop: 20 }]}>
+          {/* Header with waves */}
           <View style={styles.headerWrap}>
             <View style={styles.waveContainer} pointerEvents="none">
-              <Svg viewBox="0 0 500 150" preserveAspectRatio="none" style={styles.wave}>
-                <Path d="M0,100 C150,200 350,0 500,100 L500,0 L0,0 Z" fill={hexToRgba(decor.waveFill, 0.16)} />
+              <Svg viewBox="0 0 500 150" preserveAspectRatio="xMidYMid slice" style={styles.wave}>
+                <Path d="M0,100 C150,200 350,0 500,100 L500,0 L0,0 Z" fill={hexToRgba(decor.waveFill, 0.5)} />
               </Svg>
-              <Svg viewBox="0 0 500 150" preserveAspectRatio="none" style={[styles.wave, { position: 'absolute', top: 10 }] }>
-                <Path d="M0,80 C150,180 300,30 500,80 L500,0 L0,0 Z" stroke={hexToRgba(decor.waveStroke, 0.14)} strokeWidth={1.5} fill="none" />
+              <Svg viewBox="0 0 500 150" preserveAspectRatio="xMidYMid slice" style={[styles.wave, { position: 'absolute', top: 10 }] }>
+                <Path d="M0,80 C150,180 300,30 500,80 L500,0 L0,0 Z" stroke={hexToRgba(decor.waveStroke, 0.45)} strokeWidth={1.5} fill="none" />
               </Svg>
             </View>
 
@@ -191,6 +219,7 @@ export default function LoginScreen() {
             <View style={[styles.underlineGradient, { backgroundColor: '#ff69b4' }]} />
           </View>
 
+          {/* Sign in form */}
           <View style={styles.formContainer}>
             <Text style={styles.signInTitle}>Sign in</Text>
             <View style={styles.signInUnderline} />
@@ -293,50 +322,46 @@ export default function LoginScreen() {
               </View>
             </View>
           </View>
-
-          <View style={styles.decorative} pointerEvents="none">
-            <View style={[styles.pinkBlur, { backgroundColor: decor.blur1, opacity: 0.12 }]} />
-            <View style={[styles.violetBlur, { backgroundColor: decor.blur2, opacity: 0.12 }]} />
-          </View>
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0a192f' },
-  scrollContent: { flexGrow: 1, padding: 18, justifyContent: 'center' },
-  headerWrap: { alignItems: 'center', marginBottom: 18 },
-  waveContainer: { width: '100%', height: 120, overflow: 'hidden' },
+  container: { flex: 1, backgroundColor: '#0a192f', alignItems: 'center' },
+  content: { flex: 1, width: '100%', maxWidth: 600, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center' },
+  scrollContent: { flexGrow: 1, padding: 18, justifyContent: 'center', maxWidth: 600, width: '100%' },
+  headerWrap: { alignItems: 'center', marginBottom: -40, width: '100%', zIndex: 1 },
+  waveContainer: { width: '100%', height: 160, overflow: 'visible', marginBottom: 0 },
   wave: { width: '100%', height: '100%' },
-  brand: { fontSize: 32, fontWeight: '800', color: '#fff', marginTop: 10, backgroundClip: 'text' as any },
-  brandSub: { color: '#cbd5e1', marginTop: 4 },
-  underlineGradient: { width: 96, height: 4, borderRadius: 999, marginTop: 10 },
-  formContainer: { flex: 1, paddingHorizontal: 6, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  signInTitle: { fontSize: 28, fontWeight: '800', color: '#fff', textAlign: 'center' },
-  signInUnderline: { width: 64, height: 3, borderRadius: 999, alignSelf: 'center', marginTop: 8, marginBottom: 14 },
-  card: { backgroundColor: 'rgba(18,34,64,0.28)', padding: 18, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' },
-  inputRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)', paddingVertical: 10, marginBottom: 12 },
-  input: { marginLeft: 12, flex: 1, color: '#fff', paddingVertical: 6 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
+  brand: { fontSize: 28, fontWeight: '800', color: '#fff', marginTop: 6, backgroundClip: 'text' as any },
+  brandSub: { color: '#cbd5e1', marginTop: 2, fontSize: 12 },
+  underlineGradient: { width: 80, height: 3, borderRadius: 999, marginTop: 6 },
+  formContainer: { flex: 1, paddingHorizontal: 6, maxWidth: 520, width: '100%', alignSelf: 'center', justifyContent: 'center' },
+  signInTitle: { fontSize: 24, fontWeight: '800', color: '#fff', textAlign: 'center' },
+  signInUnderline: { width: 60, height: 2, borderRadius: 999, alignSelf: 'center', marginTop: 6, marginBottom: 10 },
+  card: { backgroundColor: 'rgba(18,34,64,0.28)', padding: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' },
+  inputRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)', paddingVertical: 8, marginBottom: 10 },
+  input: { marginLeft: 10, flex: 1, color: '#fff', paddingVertical: 4, fontSize: 14 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
   rememberRow: { flexDirection: 'row', alignItems: 'center' },
-  checkbox: { width: 18, height: 18, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(255,105,180,0.4)', marginRight: 8 },
-  rememberText: { color: '#cbd5e1' },
-  forgot: { color: '#cbd5e1' },
-  signInButton: { marginTop: 14, borderRadius: 999, overflow: 'hidden' },
-  signInButtonInner: { paddingVertical: 14, alignItems: 'center' },
-  signInButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  noAccountText: { color: '#cbd5e1' },
+  checkbox: { width: 16, height: 16, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(255,105,180,0.4)', marginRight: 6 },
+  rememberText: { color: '#cbd5e1', fontSize: 12 },
+  forgot: { color: '#cbd5e1', fontSize: 12 },
+  signInButton: { marginTop: 10, borderRadius: 999, overflow: 'hidden' },
+  signInButtonInner: { paddingVertical: 12, alignItems: 'center' },
+  signInButtonText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  noAccountText: { color: '#cbd5e1', fontSize: 12 },
   signUpText: { color: '#fff', fontWeight: '700' },
-  decorative: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  pinkBlur: { position: 'absolute', top: '20%', left: -40, width: 160, height: 160, borderRadius: 100, opacity: 0.18, transform: [{ scale: 1 }] },
-  violetBlur: { position: 'absolute', bottom: '30%', right: -40, width: 160, height: 160, borderRadius: 100, opacity: 0.18 },
-  fingerprintButton: { alignItems: 'center' },
-  fingerprintCircle: { width: 64, height: 64, borderRadius: 999, backgroundColor: '#122240', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  fingerprintText: { color: '#cbd5e1', marginTop: 8 },
-  dotsRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  dot: { width: 8, height: 8, borderRadius: 999, backgroundColor: '#ff69b4', transform: [{ translateY: 0 }] },
-  socialButton: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  decorative: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%', overflow: 'hidden' },
+  pinkBlur: { position: 'absolute', top: '35%', left: '-25%', width: 180, height: 180, borderRadius: 90, backgroundColor: '#ffcceb', opacity: 0.75 },
+  violetBlur: { position: 'absolute', bottom: '20%', right: '-35%', width: 200, height: 200, borderRadius: 100, backgroundColor: 'linear-gradient(135deg, #ff99cc, #ffb3d9)', opacity: 0.28 },
+  fingerprintButton: { alignItems: 'center', marginTop: 10 },
+  fingerprintCircle: { width: 56, height: 56, borderRadius: 999, backgroundColor: '#122240', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  fingerprintText: { color: '#cbd5e1', marginTop: 6, fontSize: 12 },
+  dotsRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 8 },
+  dot: { width: 6, height: 6, borderRadius: 999, backgroundColor: '#ff69b4', transform: [{ translateY: 0 }] },
+  socialButton: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });
 

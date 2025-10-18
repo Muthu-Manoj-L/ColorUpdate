@@ -8,6 +8,7 @@ import {
   RefreshControl,
   Alert,
   Linking,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,6 +38,7 @@ import * as ExpoCamera from 'expo-camera';
 import { supabase } from '@/lib/supabase';
 import { FRONTEND_ONLY } from '@/contexts/AuthContext';
 import { DeviceEventEmitter } from 'react-native';
+import { LightSensor } from 'expo-sensors';
 
 interface DeviceStatus {
   id: string;
@@ -63,6 +65,7 @@ export default function DashboardScreen() {
   const [measurementCount, setMeasurementCount] = useState(0);
   const [recentLive, setRecentLive] = useState<{ device?: string; value?: number } | null>(null);
   const [activeMeasurement, setActiveMeasurement] = useState<{ id?: string; target?: number; progress?: number } | null>(null);
+  const [sensorValue, setSensorValue] = useState<number | null>(null);
 
   useEffect(() => {
     console.log('Dashboard mounted, availableDevices:', availableDevices);
@@ -125,6 +128,37 @@ export default function DashboardScreen() {
     });
     return () => { s2.remove(); };
   }, []);
+
+  // Subscribe to light sensor when light sensor device is selected
+  useEffect(() => {
+    if (!device || !device.id?.startsWith('light')) {
+      setSensorValue(null);
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      setSensorValue(750);
+      return;
+    }
+
+    try {
+      const subscription = LightSensor.addListener((data: any) => {
+        const lux = Math.round(data.illuminance || 0);
+        setSensorValue(lux);
+      });
+
+      return () => {
+        subscription.remove();
+      };
+    } catch (err) {
+      console.warn('Light sensor not available:', err);
+      // Simulate sensor data
+      const interval = setInterval(() => {
+        setSensorValue(Math.floor(400 + Math.random() * 600));
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [device]);
 
   const loadDashboardData = async () => {
     if (!user || FRONTEND_ONLY) return;
@@ -230,16 +264,17 @@ export default function DashboardScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* DEBUG: Show device state */}
-        <Text style={{ fontSize: 10, color: colors.textSecondary, padding: 8, backgroundColor: colors.surface, marginBottom: 8 }}>
-          DEBUG: device={device ? 'CONNECTED' : 'NULL'}
-        </Text>
-        
         {device ? (
           <GradientCard gradient gradientColors={[colors.primaryGradientStart, colors.primaryGradientEnd]} style={styles.deviceCard}>
             <View style={styles.deviceHeader}>
               <View style={styles.deviceIconContainer}>
-                <Wifi size={28} color="#FFFFFF" />
+                {device.id?.startsWith('light') ? (
+                  <Sun size={28} color="#FFFFFF" />
+                ) : device.id?.startsWith('proximity') ? (
+                  <Radio size={28} color="#FFFFFF" />
+                ) : (
+                  <Wifi size={28} color="#FFFFFF" />
+                )}
               </View>
               <View style={styles.deviceInfo}>
                 <Text style={styles.deviceName}>{device.device_name}</Text>
@@ -248,12 +283,22 @@ export default function DashboardScreen() {
               {/* removed duplicate header disconnect button; use the action in the stats area */}
             </View>
 
+            {/* Show sensor value for light sensor */}
+            {device.id?.startsWith('light') && sensorValue !== null && (
+              <View style={{ marginBottom: 16, paddingVertical: 12, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 8 }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '600' }}>Current Value: {sensorValue} lux</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 4 }}>
+                  {sensorValue < 100 ? 'Dark' : sensorValue < 500 ? 'Dim' : sensorValue < 2000 ? 'Normal' : 'Bright'}
+                </Text>
+              </View>
+            )}
+
             <View style={styles.deviceStats}>
               <View style={styles.statItem}>
                 <CircularProgress
                   progress={device.battery_level}
-                  size={80}
-                  strokeWidth={8}
+                  size={70}
+                  strokeWidth={6}
                   showPercentage={true}
                 />
                 <Text style={styles.statLabel}>Battery</Text>
@@ -262,8 +307,8 @@ export default function DashboardScreen() {
               <View style={styles.statItem}>
                 <CircularProgress
                   progress={device.signal_strength}
-                  size={80}
-                  strokeWidth={8}
+                  size={70}
+                  strokeWidth={6}
                   showPercentage={true}
                 />
                 <Text style={styles.statLabel}>Signal</Text>
@@ -275,18 +320,17 @@ export default function DashboardScreen() {
                 </View>
                 <Text style={styles.statLabel}>Measurements</Text>
               </View>
+            </View>
 
-              <View style={[styles.statItem, { justifyContent: 'center' }]}>
-                <TouchableOpacity onPress={() => {
-                  Alert.alert('Disconnect device', 'Disconnect and show available devices?', [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Disconnect', style: 'destructive', onPress: () => { DeviceEventEmitter.emit('device:disconnected', { id: device?.id }); setDevice(null); setActiveWidget(null); setWidgetVisible(false); setPickerVisible(true); } }
-                  ]);
-                }} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', alignItems: 'center' }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 12 }}>Disconnect</Text>
-                </TouchableOpacity>
-                <Text style={styles.statLabel}>Action</Text>
-              </View>
+            <View style={styles.actionRow}>
+              <TouchableOpacity onPress={() => {
+                Alert.alert('Disconnect device', 'Disconnect and show available devices?', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Disconnect', style: 'destructive', onPress: () => { DeviceEventEmitter.emit('device:disconnected', { id: device?.id }); setDevice(null); setActiveWidget(null); setWidgetVisible(false); setPickerVisible(true); } }
+                ]);
+              }} style={styles.disconnectButton}>
+                <Text style={styles.disconnectButtonText}>Disconnect</Text>
+              </TouchableOpacity>
             </View>
           </GradientCard>
         ) : (
@@ -294,30 +338,26 @@ export default function DashboardScreen() {
             <Wifi size={40} color={colors.primary} />
             <Text style={[styles.noDeviceText, { color: colors.text }]}>No Device Connected</Text>
             <Text style={[styles.noDeviceSubtext, { color: colors.textSecondary }]}>Select a device from the list below</Text>
-            
-            {/* DEBUG: Show available devices count */}
-            <Text style={[styles.noDeviceSubtext, { color: colors.primary, marginTop: 12, fontSize: 12 }]}>
-              Available: {availableDevices?.length || 0} devices
-            </Text>
 
-            {availableDevices && availableDevices.length > 0 ? (
-              availableDevices.map((d) => {
-                console.log('Available device rendering:', d.id, d.device_name);
-                return (
-                  <TouchableOpacity key={d.id} style={{ marginTop: 10 }} onPress={() => setPickerVisible(true)}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.1)' }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        {getDeviceIcon(d.id)}
-                        <Text style={{ color: colors.text, marginLeft: 8, flex: 1 }}>{d.device_name}</Text>
+            <View style={styles.deviceListContainer}>
+              {availableDevices && availableDevices.length > 0 ? (
+                availableDevices.map((d) => {
+                  return (
+                    <TouchableOpacity key={d.id} onPress={() => setPickerVisible(true)}>
+                      <View style={styles.deviceListItem}>
+                        <View style={styles.deviceListItemLeft}>
+                          {getDeviceIcon(d.id)}
+                          <Text style={[styles.deviceListItemName, { color: colors.text }]}>{d.device_name}</Text>
+                        </View>
+                        <Text style={[styles.deviceListItemStatus, { color: colors.textSecondary }]}>{d.status}</Text>
                       </View>
-                      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{d.status}</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            ) : (
-              <Text style={{ color: colors.textSecondary, marginTop: 12 }}>No devices available</Text>
-            )}
+                    </TouchableOpacity>
+                  );
+                })
+              ) : (
+                <Text style={{ color: colors.textSecondary, marginTop: 12 }}>No devices available</Text>
+              )}
+            </View>
           </GradientCard>
         )}
         <DevicePickerModal visible={pickerVisible} onClose={() => setPickerVisible(false)} onSelect={(d) => {
@@ -424,6 +464,10 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: 24,
+    paddingBottom: 150,
+    maxWidth: 600,
+    alignSelf: 'center',
+    width: '100%',
   },
   deviceCard: {
     marginBottom: 24,
@@ -459,9 +503,33 @@ const styles = StyleSheet.create({
   deviceStats: {
     flexDirection: 'row',
     justifyContent: 'space-around',
+    alignItems: 'center',
   },
   statItem: {
     alignItems: 'center',
+    flex: 1,
+  },
+  actionRow: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+  },
+  disconnectButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 24,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#E85D6F',
+    backgroundColor: 'rgba(232, 93, 111, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disconnectButtonText: {
+    color: '#FF5A6E',
+    fontSize: 13,
+    fontWeight: '700',
   },
   statLabel: {
     marginTop: 8,
@@ -470,22 +538,52 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   countCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: 'rgba(255, 255, 255, 0.4)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   countNumber: {
-    fontSize: 28,
+    fontSize: 18,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   noDeviceCard: {
     alignItems: 'center',
-    paddingVertical: 32,
+    paddingVertical: 24,
     marginBottom: 24,
+  },
+  deviceListContainer: {
+    width: '100%',
+    marginTop: 16,
+  },
+  deviceListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.1)',
+  },
+  deviceListItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 8,
+  },
+  deviceListItemName: {
+    marginLeft: 12,
+    fontSize: 13,
+    flex: 1,
+  },
+  deviceListItemStatus: {
+    fontSize: 11,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
   noDeviceText: {
     fontSize: 18,
@@ -501,7 +599,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 12,
+    paddingBottom: 40,
   },
   sectionTitle: {
     fontSize: 20,

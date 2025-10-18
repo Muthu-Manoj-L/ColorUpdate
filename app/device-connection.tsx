@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  DeviceEventEmitter,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -39,6 +40,7 @@ export default function DeviceConnectionScreen() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [ambientLight, setAmbientLight] = useState<number>(750);
+  const [selectedSensor, setSelectedSensor] = useState<string | null>(null);
 
   useEffect(() => {
     loadDevices();
@@ -245,7 +247,8 @@ export default function DeviceConnectionScreen() {
                           {device.battery_level}%
                         </Text>
                       </View>
-
+                    </View>
+                    <View style={styles.statusRow}>
                       <View
                         style={[
                           styles.statusBadge,
@@ -286,65 +289,107 @@ export default function DeviceConnectionScreen() {
               Phone Sensors
             </Text>
           </View>
-          <GradientCard style={styles.deviceCard}>
-            <View style={styles.deviceHeader}>
-              <LinearGradient
-                colors={[
-                  colors.primaryGradientStart + '20',
-                  colors.primaryGradientEnd + '20',
-                ]}
-                style={styles.deviceIcon}
+          <TouchableOpacity
+            onPress={() => {
+              setSelectedSensor('light_sensor');
+              // Emit event for real-time widget to pick up sensor data
+              DeviceEventEmitter.emit('device:selected', {
+                id: 'light_sensor',
+                device_name: 'Ambient Light Sensor',
+                type: 'sensor'
+              });
+            }}
+            activeOpacity={0.8}
+          >
+            <View
+              style={selectedSensor === 'light_sensor' 
+                ? { borderWidth: 2, borderColor: colors.primary, borderRadius: 16, marginBottom: 16 }
+                : { marginBottom: 16 }
+              }
+            >
+              <GradientCard 
+                style={styles.deviceCard}
               >
-                <Sun size={24} color={colors.primary} />
-              </LinearGradient>
+              <View style={styles.deviceHeader}>
+                <LinearGradient
+                  colors={[
+                    colors.primaryGradientStart + '20',
+                    colors.primaryGradientEnd + '20',
+                  ]}
+                  style={styles.deviceIcon}
+                >
+                  <Sun size={24} color={colors.primary} />
+                </LinearGradient>
 
-              <View style={styles.deviceInfo}>
-                <Text style={[styles.deviceName, { color: colors.text }]}>
-                  Ambient Light Sensor
-                </Text>
-                <Text style={[styles.deviceSerial, { color: colors.textSecondary }]}>
-                  Real-time illuminance
-                </Text>
+                <View style={styles.deviceInfo}>
+                  <Text style={[styles.deviceName, { color: colors.text }]}>
+                    Ambient Light Sensor
+                  </Text>
+                  <Text style={[styles.deviceSerial, { color: colors.textSecondary }]}>
+                    Real-time illuminance
+                  </Text>
+                </View>
+
+                {selectedSensor === 'light_sensor' ? (
+                  <CheckCircle size={24} color={colors.primary} />
+                ) : (
+                  <CheckCircle size={24} color={colors.success} />
+                )}
               </View>
 
-              <CheckCircle size={24} color={colors.success} />
-            </View>
+              <View style={styles.deviceStats}>
+                <View style={styles.stat}>
+                  <Sun size={20} color={colors.warning} />
+                  <Text style={[styles.statText, { color: colors.textSecondary }]}>
+                    {ambientLight} lux
+                  </Text>
+                </View>
 
-            <View style={styles.deviceStats}>
-              <View style={styles.stat}>
-                <Sun size={20} color={colors.warning} />
-                <Text style={[styles.statText, { color: colors.textSecondary }]}>
-                  {ambientLight} lux
-                </Text>
-              </View>
+                <View style={styles.stat}>
+                  <Text style={[styles.statText, { color: colors.textSecondary }]}>
+                    {ambientLight < 100 ? 'Dark' : ambientLight < 500 ? 'Dim' : ambientLight < 2000 ? 'Normal' : 'Bright'}
+                  </Text>
+                </View>
 
-              <View style={styles.stat}>
-                <Text style={[styles.statText, { color: colors.textSecondary }]}>
-                  {ambientLight < 100 ? 'Dark' : ambientLight < 500 ? 'Dim' : ambientLight < 2000 ? 'Normal' : 'Bright'}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.statusBadge,
-                  {
-                    backgroundColor: colors.success + '20',
-                  },
-                ]}
-              >
-                <Text
+                <View
                   style={[
-                    styles.statusText,
+                    styles.statusBadge,
                     {
-                      color: colors.success,
+                      backgroundColor: colors.success + '20',
                     },
                   ]}
                 >
-                  online
-                </Text>
+                  <Text
+                    style={[
+                      styles.statusText,
+                      {
+                        color: colors.success,
+                      },
+                    ]}
+                  >
+                    online
+                  </Text>
+                </View>
               </View>
+
+              {selectedSensor === 'light_sensor' && (
+                <View style={styles.sensorActions}>
+                  <TouchableOpacity
+                    style={[styles.actionButton, { backgroundColor: colors.error + '20' }]}
+                    onPress={() => {
+                      setSelectedSensor(null);
+                      DeviceEventEmitter.emit('device:deselected');
+                    }}
+                  >
+                    <Text style={[styles.actionButtonText, { color: colors.error }]}>
+                      Disconnect
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </GradientCard>
             </View>
-          </GradientCard>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>
@@ -354,11 +399,15 @@ export default function DeviceConnectionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    alignItems: 'center',
   },
   header: {
     paddingTop: 60,
     paddingBottom: 32,
     paddingHorizontal: 24,
+    maxWidth: 600,
+    width: '100%',
+    alignSelf: 'center',
   },
   headerTitle: {
     fontSize: 32,
@@ -374,6 +423,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: 24,
+    maxWidth: 600,
+    width: '100%',
+    alignSelf: 'center',
   },
   scanSection: {
     marginBottom: 24,
@@ -432,13 +484,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 16,
   },
   deviceInfo: {
     flex: 1,
   },
   deviceName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
     marginBottom: 4,
   },
@@ -447,26 +499,50 @@ const styles = StyleSheet.create({
   },
   deviceStats: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    marginBottom: 12,
+    gap: 12,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+    marginTop: 8,
   },
   stat: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    marginBottom: 8,
   },
   statText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 13,
   },
   statusBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
   },
   statusText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    textTransform: 'capitalize',
+  },
+  sensorActions: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  actionButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  actionButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

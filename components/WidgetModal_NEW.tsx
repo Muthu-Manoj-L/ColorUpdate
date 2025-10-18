@@ -199,7 +199,14 @@ export default function WidgetModal({ visible, widget, onClose, deviceConnected,
       setRecordedData((prev) => prev.filter((r) => !(String(r.id).startsWith(String(did)))));
     });
 
-    return () => { streamSub.remove(); discSub.remove(); };
+    const deviceSelectedSub = DeviceEventEmitter.addListener('device:selected', (payload: any) => {
+      // Update device ref when a new device (including sensors) is selected
+      if (payload?.id) {
+        selectedDeviceIdRef.current = payload.id;
+      }
+    });
+
+    return () => { streamSub.remove(); discSub.remove(); deviceSelectedSub.remove(); };
   }, []);
 
   // Manage realtime stream and proximity/light subscription

@@ -29,8 +29,8 @@ export function CircularProgress({
       <Svg width={size} height={size}>
         <Defs>
           <SvgLinearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor={colors.primaryGradientStart} stopOpacity="1" />
-            <Stop offset="100%" stopColor={colors.primaryGradientEnd} stopOpacity="1" />
+            <Stop offset="0%" stopColor={colors.progressGradientStart || colors.primaryGradientStart} stopOpacity="1" />
+            <Stop offset="100%" stopColor={colors.progressGradientEnd || colors.primaryGradientEnd} stopOpacity="1" />
           </SvgLinearGradient>
         </Defs>
         <Circle
@@ -56,7 +56,7 @@ export function CircularProgress({
       </Svg>
       <View style={styles.textContainer}>
         {showPercentage && (
-          <Text style={[styles.percentage, { color: colors.text }]}>
+          <Text style={[styles.percentage, { color: '#FFFFFF' }]}>
             {Math.round(progress)}%
           </Text>
         )}
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   percentage: {
-    fontSize: 24,
+    fontSize: 16,
     fontWeight: '700',
   },
   label: {
